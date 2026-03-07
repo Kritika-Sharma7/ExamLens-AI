@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Build outputs
+dist/
+build/
+.next/
+out/
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+backend/.env
+frontend/.env.local
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+*.log
+
+# Testing
+coverage/
+.nyc_output/
+
+# TypeScript
+*.tsbuildinfo
+
+# Prisma
+prisma/*.db
+prisma/*.db-journal
+
+# Uploads (keep directory structure)
+uploads/*
+!uploads/.gitkeep
+*.pdf
+*.uploaded
+
+# Docker
+docker-compose.override.yml
+
+# Misc
+*.dump
+.vercel
+.turbo
+
+# Misc
+*.pem
+*.key
+*.crt
+.vercel

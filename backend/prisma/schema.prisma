@@ -1,0 +1,682 @@
+// Prisma Schema for ExamLens AI
+// Database: PostgreSQL
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// USER & AUTHENTICATION
+// ============================================================================
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  password      String?
+  name          String
+  avatar        String?
+  provider      AuthProvider @default(LOCAL)
+  providerId    String?
+  isVerified    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  courses       Course[]
+  mockAttempts  MockAttempt[]
+  refreshTokens RefreshToken[]
+  studyPlans    StudyPlan[]
+
+  @@index([email])
+}
+
+model RefreshToken {
+  id        String   @id @default(uuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([token])
+}
+
+enum AuthProvider {
+  LOCAL
+  GOOGLE
+}
+
+// ============================================================================
+// COURSES & CONTENT
+// ============================================================================
+
+model Course {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  code        String?
+  color       String   @default("#6366f1")
+  icon        String?
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  slides          Slide[]
+  extractedTopics ExtractedTopic[]
+  pyqs            PYQ[]
+  mockTests       MockTest[]
+  performance     Performance[]
+
+  @@index([userId])
+}
+
+model Slide {
+  id           String   @id @default(uuid())
+  fileName     String
+  originalName String
+  filePath     String
+  fileSize     Int
+  pageCount    Int      @default(0)
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status       ProcessingStatus @default(PENDING)
+  processedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  slideChunks  SlideChunk[]
+  topics       ExtractedTopic[]
+
+  @@index([courseId])
+}
+
+model SlideChunk {
+  id         String   @id @default(uuid())
+  slideId    String
+  slide      Slide    @relation(fields: [slideId], references: [id], onDelete: Cascade)
+  pageNumber Int
+  content    String
+  summary    String?
+  createdAt  DateTime @default(now())
+
+  @@index([slideId])
+}
+
+model ExtractedTopic {
+  id              String   @id @default(uuid())
+  name            String
+  description     String?
+  importanceScore Float    @default(0.5)
+  courseId        String
+  course          Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  slideId         String?
+  slide           Slide?   @relation(fields: [slideId], references: [id], onDelete: SetNull)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  // Relations
+  subtopics    Subtopic[]
+  pyqQuestions PYQQuestion[]
+  mockQuestions MockQuestion[]
+  performances  TopicPerformance[]
+  relatedFrom  TopicRelation[] @relation("FromTopic")
+  relatedTo    TopicRelation[] @relation("ToTopic")
+
+  @@index([courseId])
+  @@index([slideId])
+}
+
+model Subtopic {
+  id      String @id @default(uuid())
+  name    String
+  topicId String
+  topic   ExtractedTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId])
+}
+
+model TopicRelation {
+  id           String @id @default(uuid())
+  fromTopicId  String
+  fromTopic    ExtractedTopic @relation("FromTopic", fields: [fromTopicId], references: [id], onDelete: Cascade)
+  toTopicId    String
+  toTopic      ExtractedTopic @relation("ToTopic", fields: [toTopicId], references: [id], onDelete: Cascade)
+  relationshipType String @default("related")
+  strength     Float  @default(0.5)
+
+  @@unique([fromTopicId, toTopicId])
+  @@index([fromTopicId])
+  @@index([toTopicId])
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ============================================================================
+// PAST YEAR QUESTIONS (PYQ)
+// ============================================================================
+
+model PYQ {
+  id           String   @id @default(uuid())
+  fileName     String
+  originalName String
+  filePath     String
+  fileSize     Int
+  year         Int?
+  examType     String?  // midterm, final, quiz
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  status       ProcessingStatus @default(PENDING)
+  processedAt  DateTime?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  questions    PYQQuestion[]
+
+  @@index([courseId])
+  @@index([year])
+}
+
+model PYQQuestion {
+  id              String   @id @default(uuid())
+  pyqId           String
+  pyq             PYQ      @relation(fields: [pyqId], references: [id], onDelete: Cascade)
+  questionNumber  Int
+  questionText    String
+  marks           Int      @default(0)
+  difficulty      Difficulty @default(MEDIUM)
+  topicId         String?
+  topic           ExtractedTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  answer          String?
+  explanation     String?
+  questionCategory PYQQuestionCategory @default(CONCEPTUAL)
+  createdAt       DateTime @default(now())
+
+  @@index([pyqId])
+  @@index([topicId])
+}
+
+enum PYQQuestionCategory {
+  MCQ
+  CONCEPTUAL
+  NUMERICAL
+  DERIVATION
+  CASE_STUDY
+  DIAGRAM
+  SHORT_ANSWER
+  LONG_ANSWER
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+// ============================================================================
+// MOCK TESTS
+// ============================================================================
+
+model MockTest {
+  id           String   @id @default(uuid())
+  name         String
+  description  String?
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  duration     Int      @default(60) // minutes
+  totalMarks   Int      @default(100)
+  isGenerated  Boolean  @default(true)
+  isAdaptive   Boolean  @default(false) // adaptive difficulty
+  targetDifficulty Difficulty @default(MEDIUM)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  sections     MockSection[]
+  attempts     MockAttempt[]
+
+  @@index([courseId])
+}
+
+model MockSection {
+  id          String   @id @default(uuid())
+  mockTestId  String
+  mockTest    MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  name        String
+  description String?
+  order       Int      @default(0)
+
+  // Relations
+  questions   MockQuestion[]
+
+  @@index([mockTestId])
+}
+
+model MockQuestion {
+  id           String   @id @default(uuid())
+  sectionId    String
+  section      MockSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questionText String
+  questionType QuestionType @default(SUBJECTIVE)
+  marks        Int      @default(1)
+  difficulty   Difficulty @default(MEDIUM)
+  topicId      String?
+  topic        ExtractedTopic? @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  options      Json?    // For MCQ: ["option1", "option2", "option3", "option4"]
+  correctAnswer String?
+  explanation  String?
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  responses    QuestionResponse[]
+
+  @@index([sectionId])
+  @@index([topicId])
+}
+
+enum QuestionType {
+  MCQ
+  SUBJECTIVE
+  SHORT_ANSWER
+  LONG_ANSWER
+}
+
+// ============================================================================
+// MOCK ATTEMPTS & RESPONSES
+// ============================================================================
+
+model MockAttempt {
+  id          String   @id @default(uuid())
+  mockTestId  String
+  mockTest    MockTest @relation(fields: [mockTestId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+  score       Float?
+  totalMarks  Int?
+  timeTaken   Int?     // seconds
+  status      AttemptStatus @default(IN_PROGRESS)
+
+  // Relations
+  responses   QuestionResponse[]
+
+  @@index([mockTestId])
+  @@index([userId])
+}
+
+model QuestionResponse {
+  id               String   @id @default(uuid())
+  attemptId        String
+  attempt          MockAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  questionId       String
+  question         MockQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  answer           String?
+  isCorrect        Boolean?
+  marksAwarded     Float?
+  isMarkedForReview Boolean @default(false)
+  answeredAt       DateTime?
+  aiEvaluation     Json?    // AI evaluation for long answers
+  timeSpent        Int?     // seconds spent on this question
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId])
+  @@index([questionId])
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+// ============================================================================
+// PERFORMANCE TRACKING
+// ============================================================================
+
+model Performance {
+  id        String   @id @default(uuid())
+  courseId  String
+  course    Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  totalAttempts Int  @default(0)
+  averageScore  Float @default(0)
+  highestScore  Float @default(0)
+  lastAttemptAt DateTime?
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  topicPerformances TopicPerformance[]
+
+  @@unique([courseId])
+  @@index([courseId])
+}
+
+model TopicPerformance {
+  id            String   @id @default(uuid())
+  performanceId String
+  performance   Performance @relation(fields: [performanceId], references: [id], onDelete: Cascade)
+  topicId       String
+  topic         ExtractedTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  accuracy      Float    @default(0)
+  totalQuestions Int     @default(0)
+  correctAnswers Int     @default(0)
+  updatedAt     DateTime @updatedAt
+
+  @@unique([performanceId, topicId])
+  @@index([performanceId])
+  @@index([topicId])
+}
+
+// ============================================================================
+// STUDY PLANNING
+// ============================================================================
+
+model StudyPlan {
+  id          String   @id @default(uuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  startDate   DateTime
+  endDate     DateTime
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  tasks       StudyTask[]
+
+  @@index([userId])
+}
+
+model StudyTask {
+  id          String   @id @default(uuid())
+  planId      String
+  plan        StudyPlan @relation(fields: [planId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  dueDate     DateTime
+  isCompleted Boolean  @default(false)
+  priority    Priority @default(MEDIUM)
+  completedAt DateTime?
+  createdAt   DateTime @default(now())
+
+  @@index([planId])
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+// ============================================================================
+// FLASHCARDS
+// ============================================================================
+
+model Flashcard {
+  id        String   @id @default(uuid())
+  front     String
+  back      String
+  courseId  String
+  topicName String?
+  difficulty Difficulty @default(MEDIUM)
+  isAIGenerated Boolean @default(true)
+  reviewCount Int @default(0)
+  lastReviewedAt DateTime?
+  nextReviewAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([courseId])
+}
+
+// ============================================================================
+// JOB QUEUE TRACKING
+// ============================================================================
+
+model JobQueue {
+  id        String   @id @default(uuid())
+  jobId     String   @unique
+  type      JobType
+  status    JobStatus @default(PENDING)
+  payload   Json
+  result    Json?
+  error     String?
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  startedAt DateTime?
+  completedAt DateTime?
+
+  @@index([type])
+}
+
+// ============================================================================
+// KNOWLEDGE GRAPH & EMBEDDINGS
+// ============================================================================
+
+model KnowledgeGraph {
+  id          String   @id @default(uuid())
+  courseId    String   @unique
+  nodes       Json     // Array of topic nodes with positions
+  edges       Json     // Array of relationships
+  metadata    Json?    // Graph statistics
+  lastUpdated DateTime @default(now())
+  createdAt   DateTime @default(now())
+
+  @@index([courseId])
+}
+
+model DocumentEmbedding {
+  id          String   @id @default(uuid())
+  courseId    String
+  sourceType  EmbeddingSource
+  sourceId    String   // slideId or pyqId
+  chunkIndex  Int
+  content     String
+  embedding   String   // JSON array of floats (vector)
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@unique([sourceId, chunkIndex])
+  @@index([courseId])
+  @@index([sourceType])
+}
+
+enum EmbeddingSource {
+  SLIDE
+  PYQ
+  TOPIC
+}
+
+// ============================================================================
+// AI STUDY CHAT (RAG)
+// ============================================================================
+
+model ChatSession {
+  id        String   @id @default(uuid())
+  userId    String
+  courseId  String?
+  title     String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  messages  ChatMessage[]
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+model ChatMessage {
+  id          String   @id @default(uuid())
+  sessionId   String
+  session     ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  role        MessageRole
+  content     String
+  sources     Json?    // Referenced documents/slides
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([sessionId])
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+// ============================================================================
+// SLIDE EXPLANATIONS (CACHED)
+// ============================================================================
+
+model SlideExplanation {
+  id          String   @id @default(uuid())
+  slideId     String
+  pageNumber  Int
+  explanation Json     // {simplified, analogy, examTip, potentialQuestion}
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([slideId, pageNumber])
+  @@index([slideId])
+}
+
+// ============================================================================
+// ADVANCED PYQ ANALYSIS
+// ============================================================================
+
+model PYQAnalysis {
+  id                    String   @id @default(uuid())
+  courseId              String   @unique
+  totalQuestions        Int      @default(0)
+  topicFrequency        Json     // {topic: count}
+  questionTypeDistribution Json  // {MCQ: %, Conceptual: %, etc}
+  marksWeightage        Json     // {topic: avgMarks}
+  difficultyDistribution Json    // {easy: %, medium: %, hard: %}
+  yearWiseTrends        Json?    // trends over years
+  predictions           Json?    // AI-generated predictions
+  lastUpdated           DateTime @default(now())
+  createdAt             DateTime @default(now())
+
+  @@index([courseId])
+}
+
+// ============================================================================
+// EXAM READINESS & PROGRESS
+// ============================================================================
+
+model ExamReadiness {
+  id               String   @id @default(uuid())
+  userId           String
+  courseId         String
+  readinessScore   Float    @default(0) // 0-100
+  topicMastery     Json     // {topic: masteryScore}
+  strongTopics     Json     // Array of strong topic names
+  weakTopics       Json     // Array of weak topic names
+  recommendations  Json?    // AI recommendations
+  lastCalculated   DateTime @default(now())
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([userId, courseId])
+  @@index([userId])
+  @@index([courseId])
+}
+
+model UserProgress {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  totalStudyTime    Int      @default(0) // minutes
+  topicsMastered    Int      @default(0)
+  testsCompleted    Int      @default(0)
+  questionsAnswered Int      @default(0)
+  currentStreak     Int      @default(0) // days
+  longestStreak     Int      @default(0)
+  lastActiveAt      DateTime @default(now())
+  weeklyProgress    Json?    // {week: {studied: x, tested: y}}
+  achievements      Json?    // earned badges/achievements
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@index([userId])
+}
+
+// ============================================================================
+// REVISION SESSIONS
+// ============================================================================
+
+model RevisionSession {
+  id          String   @id @default(uuid())
+  userId      String
+  courseId    String
+  duration    Int      // minutes (5, 10, 30)
+  mode        RevisionMode
+  topics      Json     // Selected topics for revision
+  questions   Json     // Generated quick questions
+  completed   Boolean  @default(false)
+  score       Float?
+  startedAt   DateTime @default(now())
+  completedAt DateTime?
+
+  @@index([userId])
+  @@index([courseId])
+}
+
+enum RevisionMode {
+  QUICK_5
+  MEDIUM_10
+  DEEP_30
+}
+
+// ============================================================================
+// ANSWER EVALUATIONS
+// ============================================================================
+
+model AnswerEvaluation {
+  id              String   @id @default(uuid())
+  responseId      String   @unique
+  score           Float    // 0-10
+  conceptualScore Float?   // correctness of concepts
+  depthScore      Float?   // explanation depth
+  clarityScore    Float?   // clarity of answer
+  completeness    Float?   // how complete
+  feedback        String?
+  missingConcepts Json?    // Array of missing concepts
+  suggestions     Json?    // Improvement suggestions
+  createdAt       DateTime @default(now())
+
+  @@index([responseId])
+}
+
+enum JobType {
+  SLIDE_PROCESSING
+  PYQ_PROCESSING
+  MOCK_GENERATION
+  TOPIC_EXTRACTION
+  FLASHCARD_GENERATION
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+  CANCELLED
+}
