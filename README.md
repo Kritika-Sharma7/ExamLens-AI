@@ -1,18 +1,16 @@
-# 🎓 ExamLens AI
+# ExamLens AI
 
 <div align="center">
-
-![ExamLens AI](https://img.shields.io/badge/ExamLens-AI%20Powered-8B5CF6?style=for-the-badge)
-![Next.js](https://img.shields.io/badge/Next.js-14-black?style=for-the-badge&logo=next.js)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.0-3178C6?style=for-the-badge&logo=typescript)
-![Node.js](https://img.shields.io/badge/Node.js-20-339933?style=for-the-badge&logo=node.js)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-4169E1?style=for-the-badge&logo=postgresql)
-
-**An AI-powered learning platform that transforms how students prepare for exams**
-
-[Demo](https://examlens.ai) · [Documentation](docs/) · [Report Bug](issues/) · [Request Feature](issues/)
-
+<img src="docs/examlens-banner.svg" width="100%" alt="ExamLens AI — intelligent learning and knowledge visualization" />
 </div>
+
+`Next.js 14` · `TypeScript` · `Three.js` · `Express` · `PostgreSQL` · `OpenAI`
+
+An AI-powered learning platform designed to help students organize study materials, explore topic relationships and practice with generated mock tests.
+
+[Report an issue](https://github.com/Kritika-Sharma7/ExamLens-AI/issues)
+
+> Project documentation describes the intended features and architecture. End-to-end functionality and deployment have not been independently verified.
 
 ---
 
@@ -48,6 +46,23 @@
 - Study streak and gamification elements
 
 ---
+
+## System Architecture
+
+```mermaid
+flowchart TD
+    A[Student / Next.js UI] --> B[Express API]
+    B --> C[PDF and topic processing]
+    B --> D[Mock test services]
+    C --> E[OpenAI API]
+    D --> E
+    B --> F[Prisma / PostgreSQL]
+    B --> G[Redis / Bull]
+    B --> H[Analytics and topic data]
+    H --> I[Three.js Knowledge Galaxy]
+```
+
+Conceptual architecture based on the documented design and repository dependencies.
 
 ## 🏗️ Tech Stack
 
@@ -89,8 +104,8 @@
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/yourusername/examlens-ai.git
-   cd examlens-ai
+   git clone https://github.com/Kritika-Sharma7/ExamLens-AI.git
+   cd ExamLens-AI
    ```
 
 2. **Set up environment variables**
@@ -225,14 +240,9 @@ examlens-ai/
 
 ---
 
-## 🎨 Screenshots
+## Project Demonstration
 
-<div align="center">
-<img src="docs/screenshots/dashboard.png" alt="Dashboard" width="45%">
-<img src="docs/screenshots/galaxy.png" alt="Knowledge Galaxy" width="45%">
-<img src="docs/screenshots/exam.png" alt="Exam Interface" width="45%">
-<img src="docs/screenshots/analytics.png" alt="Analytics" width="45%">
-</div>
+The planned showcase includes the dashboard, Knowledge Galaxy, exam interface and analytics. Authentic screenshots will be added after a working local demonstration is captured.
 
 ---
 
@@ -285,30 +295,14 @@ Ensure you have sufficient OpenAI API credits for production use.
 
 ---
 
-## 📝 License
+## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+No license file is currently included in this repository.
 
----
+## Feedback
 
-## 🤝 Contributing
-
-Contributions are welcome! Please read our [Contributing Guide](CONTRIBUTING.md) for details on our code of conduct and the process for submitting pull requests.
+[Open a GitHub issue](https://github.com/Kritika-Sharma7/ExamLens-AI/issues) for questions or suggestions.
 
 ---
 
-## 📞 Support
-
-- 📧 Email: support@examlens.ai
-- 💬 Discord: [Join our community](https://discord.gg/examlens)
-- 📚 Documentation: [docs.examlens.ai](https://docs.examlens.ai)
-
----
-
-<div align="center">
-
-**Built with ❤️ for students everywhere**
-
-⭐ Star this repository if you found it helpful!
-
-</div>
+<div align="center"><sub>KS / DIGITAL LAB · DESIGNED TO LEARN. BUILT TO CREATE.</sub></div>
